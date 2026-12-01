@@ -39,6 +39,11 @@ const ProcessInfo = struct {
         std.debug.print("  args: \"{s}\"\n", .{self.args});
         std.debug.print("}}\n", .{});
     }
+
+    pub fn deinit(self: *const ProcessInfo, gpa: std.mem.Allocator) void {
+        gpa.free(self.args);
+        gpa.free(self.name);
+    }
 };
 
 const TimeResult = struct { connected: bool, timestamp: i64 };
@@ -80,20 +85,13 @@ const MyError = error{
 };
 
 pub fn main(init: std.process.Init) !void {
-    var buf: [1024]u8 = undefined;
-    var file_writer = std.Io.File.stdout().writer(init.io, &buf);
-    const stdout = &file_writer.interface;
-
     const allocator = init.gpa;
-
     const args = try init.minimal.args.toSlice(allocator);
     defer allocator.free(args);
-
     const result = try parseArgs(args);
 
     if (result.help) {
-        try print_help(stdout);
-        std.process.exit(0);
+        try print_help(init.io);
     }
 
     switch (result.command) {
@@ -103,30 +101,34 @@ pub fn main(init: std.process.Init) !void {
                 return err;
             },
         },
-        Command.validate => validate_connection(init.io, allocator, result, stdout) catch |err| switch (err) {
+        Command.validate => validate_connection(init.io, allocator, result) catch |err| switch (err) {
             error.FileNotFound => return,
             else => return err,
         },
-        else => try print_help(stdout),
+        else => try print_help(init.io),
     }
 }
 
-fn print_help(writer: *std.Io.Writer) !void {
-    try writer.print("{s}\n", .{help_string()});
-    try writer.flush(); // Don't forget to flush!
+fn print_help(io: std.Io) !void {
+    var stdout_buf: [1024]u8 = undefined;
+    var stdout_writer = std.Io.File.stdout().writer(io, &stdout_buf);
+    const stdout = &stdout_writer.interface;
+
+    try stdout.print("{s}\n", .{help_string()});
+    try stdout.flush(); // Don't forget to flush!
 }
 
 fn find_entry(io: std.Io, allocator: std.mem.Allocator, data: struct { path: []const u8, name: []const u8 }, file: std.Io.File) !?struct { connected: bool, timestamp: i64 } {
-    var buf: [1024]u8 = undefined;
-    var reader = file.reader(io, &buf);
+    const file_size = try file.length(io);
+    const contents = try allocator.alloc(u8, @intCast(file_size));
+    defer allocator.free(contents);
+    _ = try file.readPositionalAll(io, contents, 0);
 
+    var split_contents = std.mem.splitSequence(u8, contents, "\n");
     const key = try std.mem.concat(allocator, u8, &.{ data.path, data.name });
     defer allocator.free(key);
 
-    while (reader.interface.takeDelimiter('\n') catch |err| switch (err) {
-        error.ReadFailed => return if (reader.err) |e| e else error.ReadFailed,
-        else => return err,
-    }) |line| {
+    while (split_contents.next()) |line| {
         if (std.mem.startsWith(u8, line, key)) {
             const connected = line[key.len] != '0';
             const timestamp = try std.fmt.parseInt(i64, line[key.len + 1 ..], 10);
@@ -136,21 +138,26 @@ fn find_entry(io: std.Io, allocator: std.mem.Allocator, data: struct { path: []c
     return null;
 }
 
-fn validate_connection(io: std.Io, allocator: std.mem.Allocator, data: Result, writer: *std.Io.Writer) !void {
-    const file = try std.Io.Dir.cwd().openFile(io, "/tmp/cluster_ping", .{ .mode = .read_only });
+fn validate_connection(io: std.Io, allocator: std.mem.Allocator, data: Result) !void {
+    const cwd = std.Io.Dir.cwd();
+    const file = try cwd.openFile(io, "/tmp/cluster_ping", .{});
     defer file.close(io);
     const result = try find_entry(io, allocator, .{ .path = data.path, .name = data.name }, file);
     const delay = data.delay * 1000;
 
     if (result) |r| {
+        var stdout_buf: [1024]u8 = undefined;
+        var stdout_writer = std.Io.File.stdout().writer(io, &stdout_buf);
+        const stdout = &stdout_writer.interface;
         const time_unit = r.timestamp + delay;
-        const in_time = (std.Io.Timestamp.now(io, .real).toMilliseconds() < time_unit);
-        try writer.print("connected={} recent={}\n", .{ r.connected, in_time });
-        try writer.flush(); // Don't forget to flush!
+        const now = std.Io.Timestamp.now(io, .real).toMilliseconds();
+        const in_time = (now < time_unit);
+        try stdout.print("connected={} recent={}\n", .{ r.connected, in_time });
+        try stdout.flush(); // Don't forget to flush!
     }
 }
 
-fn check_cluster_connection(io: std.Io, allocator: std.mem.Allocator, data: Result, environ_map: *std.process.Environ.Map) !void {
+fn check_cluster_connection(io: std.Io, allocator: std.mem.Allocator, data: Result, env_map: *std.process.Environ.Map) !void {
     try exit_if_running(io, allocator, data);
     const kube = read_kube_config(io, allocator, data) catch |err| switch (err) {
         MyError.NotFound => {
@@ -178,16 +185,17 @@ fn check_cluster_connection(io: std.Io, allocator: std.mem.Allocator, data: Resu
         return MyError.NotImplemented;
     }
 
-    const connected = try can_connect(io, allocator, data.path, environ_map);
+    const connected = try can_connect(io, allocator, data.path, env_map);
 
     try write_data(io, allocator, data, connected);
 }
 
 fn get_file(io: std.Io, path: []const u8) !std.Io.File {
-    return std.Io.Dir.cwd().openFile(io, path, .{ .mode = .read_write }) catch |err|
+    const cwd = std.Io.Dir.cwd();
+    return cwd.openFile(io, path, .{ .mode = .read_write }) catch |err|
         switch (err) {
             error.FileNotFound => {
-                return try std.Io.Dir.cwd().createFile(io, path, .{});
+                return try cwd.createFile(io, path, .{});
             },
             else => return err,
         };
@@ -196,11 +204,13 @@ fn get_file(io: std.Io, path: []const u8) !std.Io.File {
 fn write_data(io: std.Io, allocator: std.mem.Allocator, data: Result, connected: bool) !void {
     const tmp_dir = "/tmp/cluster_ping";
     const file = try get_file(io, tmp_dir);
+    defer file.close(io);
 
-    var read_buf: [1024]u8 = undefined;
-    var file_reader = file.reader(io, &read_buf).interface;
-    const contents = file_reader.buffered();
+    const file_size = try file.length(io);
+    const contents = try allocator.alloc(u8, @intCast(file_size));
+    defer allocator.free(contents);
 
+    _ = try file.readPositionalAll(io, contents, 0);
     var split_contents = std.mem.splitSequence(u8, contents, "\n");
     const key = try std.mem.concat(allocator, u8, &.{ data.path, data.name });
     defer allocator.free(key);
@@ -209,7 +219,6 @@ fn write_data(io: std.Io, allocator: std.mem.Allocator, data: Result, connected:
 
     const connected_u8: u8 = @intFromBool(connected);
     const time = std.Io.Timestamp.now(io, .real).toMilliseconds();
-
     var buf: [40]u8 = undefined;
     const connected_str = try std.fmt.bufPrint(&buf, "{}{}", .{ connected_u8, time });
     const value = try std.mem.concat(allocator, u8, &.{ key, connected_str });
@@ -228,34 +237,30 @@ fn write_data(io: std.Io, allocator: std.mem.Allocator, data: Result, connected:
         try next_data.append(allocator, value);
     }
 
-    file.close(io);
-
-    const write_file = try std.Io.Dir.cwd().createFile(io, tmp_dir, .{});
-    defer write_file.close(io);
-
-    var write_buf: [1024]u8 = undefined;
-    var file_writer = write_file.writer(io, &write_buf);
-    const writer = &file_writer.interface;
+    var write_offset: u64 = 0;
     for (next_data.items) |line| {
         if (line.len > 0) {
-            try writer.print("{s}\n", .{line});
+            try file.writePositionalAll(io, line, write_offset);
+            write_offset += line.len;
+            try file.writePositionalAll(io, "\n", write_offset);
+            write_offset += 1;
         }
     }
-    try writer.flush();
+    // Trim any leftover bytes if the new content is shorter than the old file.
+    try file.setLength(io, write_offset);
 }
 
-// Mutates environ_map by setting KUBECONFIG — not safe to call with different paths in the same process.
-fn can_connect(io: std.Io, allocator: std.mem.Allocator, path: []const u8, environ_map: *std.process.Environ.Map) !bool {
+fn can_connect(io: std.Io, allocator: std.mem.Allocator, path: []const u8, env_map: *std.process.Environ.Map) !bool {
     const argv = [4][]const u8{ "kubectl", "version", "-o", "json" };
 
-    try environ_map.put("KUBECONFIG", path);
+    try env_map.put("KUBECONFIG", path);
 
-    const home = environ_map.get("HOME") orelse return error.NoPath;
+    const home = env_map.get("HOME");
 
     const result = std.process.run(allocator, io, .{
         .argv = &argv,
-        .cwd = std.process.Child.Cwd{ .path = home },
-        .environ_map = environ_map,
+        .cwd = if (home) |h| .{ .path = h } else .inherit,
+        .environ_map = env_map,
     }) catch |err| {
         std.debug.print("Failed to run kubectl: {}\n", .{err});
         return err;
@@ -263,6 +268,8 @@ fn can_connect(io: std.Io, allocator: std.mem.Allocator, path: []const u8, envir
 
     defer allocator.free(result.stdout);
     defer allocator.free(result.stderr);
+
+    // std.debug.print("term: {}\nstderr: {s}\n stdout: {s}\n", .{ result.term, result.stderr, result.stdout });
 
     if (result.term.exited != 0) {
         return false;
@@ -384,28 +391,31 @@ test "Correct args for cluster validate have being set" {
 }
 
 fn help_string() []const u8 {
-    return
-    \\ usage: cluster_ping command kubeconfig cluster seconds
-    \\
-    \\ Check if current kube user can ping the current cluster
-    \\ 
-    \\ positional arguments:
-    \\   command     which task to do check|validate
-    \\   kubeconfig  path to kubeconfig file
-    \\   cluster     name of cluster to ping
-    \\   seconds     Time for valid check, default 300
+    const str =
+        \\ usage: cluster_ping command kubeconfig cluster seconds
+        \\
+        \\ Check if current kube user can ping the current cluster
+        \\ 
+        \\ positional arguments:
+        \\   command     which task to do check|validate
+        \\   kubeconfig  path to kubeconfig file
+        \\   cluster     name of cluster to ping
+        \\   seconds     Time for valid check, default 300
     ;
+
+    return str;
 }
 
 fn exit_if_running(io: std.Io, allocator: std.mem.Allocator, result: Result) !void {
-    const separator = " ";
-    const total_len = result.path.len + result.name.len + separator.len;
+    const seperator = " ";
+    const total_len = result.path.len + result.name.len + seperator.len;
     const data = try allocator.alloc(u8, total_len);
     defer allocator.free(data);
 
     @memcpy(data[0..result.path.len], result.path);
-    @memcpy(data[result.path.len .. result.path.len + separator.len], separator);
-    @memcpy(data[result.path.len + separator.len ..], result.name);
+    @memcpy(data[result.path.len .. result.path.len + seperator.len], seperator);
+    @memcpy(data[result.path.len + seperator.len ..], result.name);
+    // @memcpy(data[result.path.len + seperator.len ..], result.name);
 
     const resp = try findProcessLinux(io, allocator, data);
     if (resp) |process_list| {
@@ -424,12 +434,16 @@ fn exit_if_running(io: std.Io, allocator: std.mem.Allocator, result: Result) !vo
 }
 
 fn findProcessLinux(io: std.Io, allocator: std.mem.Allocator, target_args: []const u8) !?std.ArrayList(ProcessInfo) {
-    var proc_dir = try std.Io.Dir.openDirAbsolute(io, "/proc", .{ .iterate = true });
+    const cwd = std.Io.Dir.cwd();
+    // var proc_dir = try std.fs.openDirAbsolute("/proc", .{ .iterate = true });
+    var proc_dir = try cwd.openDir(io, "/proc", .{ .iterate = true });
     defer proc_dir.close(io);
 
-    var buf: [4096]u8 = undefined;
-
     var process_list: std.ArrayList(ProcessInfo) = .empty;
+    defer {
+        for (process_list.items) |i| i.deinit(allocator);
+        process_list.deinit(allocator);
+    }
 
     var iter = proc_dir.iterate();
     while (try iter.next(io)) |entry| {
@@ -442,11 +456,10 @@ fn findProcessLinux(io: std.Io, allocator: std.mem.Allocator, target_args: []con
         const cmdline_path = try std.fmt.allocPrint(allocator, "/proc/{d}/cmdline", .{pid});
         defer allocator.free(cmdline_path);
 
-        const cmdline_file = std.Io.Dir.openFileAbsolute(io, cmdline_path, .{}) catch continue;
+        const cmdline_file = cwd.openFile(io, cmdline_path, .{}) catch continue;
         defer cmdline_file.close(io);
 
-        var cmdline_file_reader = cmdline_file.reader(io, &buf).interface;
-        const cmdline_data = cmdline_file_reader.buffered();
+        const cmdline_data = cwd.readFileAlloc(io, cmdline_path, allocator, .limited(4096)) catch continue;
         defer allocator.free(cmdline_data);
 
         // Convert null-separated arguments to space-separated
@@ -472,11 +485,10 @@ fn findProcessLinux(io: std.Io, allocator: std.mem.Allocator, target_args: []con
             const comm_path = try std.fmt.allocPrint(allocator, "/proc/{d}/comm", .{pid});
             defer allocator.free(comm_path);
 
-            const comm_file = std.Io.Dir.openFileAbsolute(io, comm_path, .{}) catch continue;
+            const comm_file = cwd.openFile(io, comm_path, .{}) catch continue;
             defer comm_file.close(io);
 
-            var comm_file_reader = comm_file.reader(io, &buf).interface;
-            const comm_data = comm_file_reader.buffered();
+            const comm_data = cwd.readFileAlloc(io, comm_path, allocator, .limited(256)) catch continue;
             defer allocator.free(comm_data);
 
             // Remove trailing newline
@@ -498,7 +510,8 @@ fn findProcessLinux(io: std.Io, allocator: std.mem.Allocator, target_args: []con
 }
 
 fn read_kube_config(io: std.Io, allocator: std.mem.Allocator, data: Result) !struct { parsed: std.json.Parsed(KubeConfig), json_data: []const u8 } {
-    try std.Io.Dir.cwd().access(io, data.path, .{});
+    const cwd = std.Io.Dir.cwd();
+    try cwd.access(io, data.path, .{});
 
     const json_data = convertYamlToJson(io, allocator, data.path) catch |err| {
         std.debug.print("Failed to convert YAML to JSON: {}\n", .{err});
@@ -522,7 +535,6 @@ fn convertYamlToJson(io: std.Io, allocator: std.mem.Allocator, yaml_file_path: [
         std.debug.print("Failed to run yq: {}\n", .{err});
         return err;
     };
-
     errdefer allocator.free(result.stdout);
     defer allocator.free(result.stderr);
 
