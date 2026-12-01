@@ -3,7 +3,24 @@
     .name = .cluster_ping,
     .version = "0.3.0-dev",
     .minimum_zig_version = "0.17.1",
-    .dependencies = .{},
+    .dependencies = .{
+        .changie_linux_amd64 = .{
+            .url = "https://github.com/miniscruff/changie/releases/download/v1.26.0/changie_1.26.0_linux_amd64.tar.gz",
+            .hash = "N-V-__8AAF1dnADW_F-vM1ZIjbag7HxVyu6HxqU9AdL30CR2",
+        },
+        .changie_linux_arm64 = .{
+            .url = "https://github.com/miniscruff/changie/releases/download/v1.26.0/changie_1.26.0_linux_arm64.tar.gz",
+            .hash = "N-V-__8AAF1NkQDXxnSKddLy6-Kn73PGLsCEQ7wqWmGh7vuF",
+        },
+        .changie_darwin_amd64 = .{
+            .url = "https://github.com/miniscruff/changie/releases/download/v1.26.0/changie_1.26.0_darwin_amd64.tar.gz",
+            .hash = "N-V-__8AAFtxnwDlZmlvV80nlROFn8nGwcmEYngYT5EXsTGM",
+        },
+        .changie_darwin_arm64 = .{
+            .url = "https://github.com/miniscruff/changie/releases/download/v1.26.0/changie_1.26.0_darwin_arm64.tar.gz",
+            .hash = "N-V-__8AAP2XlABMulfHeBmajiu1klj8gaWrSjVD8pZylVuD",
+        },
+    },
     .paths = .{
         "build.zig",
         "build.zig.zon",
