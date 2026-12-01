@@ -37,23 +37,6 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run unit tests");
     test_step.dependOn(&run_exe_unit_tests.step);
 
-    // Change log configuration
-    const changelog_cmd = b.addSystemCommand(&.{
-        "towncrier",
-        "build",
-        "--draft",
-        "--version",
-        zon.version,
-    });
-    const changelog_step = b.step("changelog_draft", "Build changelog draft");
-    changelog_step.dependOn(&changelog_cmd.step);
-
-    const changelog_release_cmd = b.addSystemCommand(&.{
-        "towncrier",
-        "build",
-        "--version",
-        zon.version,
-    });
-    const changelog_release_step = b.step("changelog_release", "Build changelog draft");
-    changelog_release_step.dependOn(&changelog_release_cmd.step);
+    // Changelog commands
+    @import("build/changelog.zig").addChangelogSteps(b, .{ .version = zon.version });
 }
