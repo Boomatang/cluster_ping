@@ -39,4 +39,7 @@ pub fn build(b: *std.Build) void {
 
     // Changelog commands
     @import("build/changelog.zig").addChangelogSteps(b, .{ .version = zon.version });
+
+    // Relase commands
+    @import("build/release.zig").addSteps(b, .{ .name = @tagName(zon.name), .version = zon.version });
 }
