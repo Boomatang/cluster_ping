@@ -1,4 +1,5 @@
 const std = @import("std");
+const build_options = @import("build_options");
 const clap = @import("clap");
 
 const Command = enum {
@@ -92,6 +93,7 @@ const main_parsers = .{
 
 const main_params = clap.parseParamsComptime(
     \\-h, --help Display this hlep and exit.
+    \\--version Display application verions.
     \\<command>
     \\
 );
@@ -120,6 +122,10 @@ pub fn main(init: std.process.Init) !void {
     };
     defer res.deinit();
     if (res.args.help != 0) return clap.helpToFile(init.io, .stderr(), clap.Help, &main_params, .{});
+    if (res.args.version != 0) {
+        try print_version(init.io);
+        return;
+    }
     if (result.help) {
         try print_help(init.io);
     }
@@ -175,6 +181,15 @@ fn mathMain(io: std.Io, gpa: std.mem.Allocator, iter: *std.process.Args.Iterator
         std.debug.print("added: {}\n", .{a + b});
     if (res.args.sub != 0)
         std.debug.print("subtracted: {}\n", .{a - b});
+}
+
+fn print_version(io: std.Io) !void {
+    var stdout_buf: [1024]u8 = undefined;
+    var stdout_writer = std.Io.File.stdout().writer(io, &stdout_buf);
+    const stdout = &stdout_writer.interface;
+
+    try stdout.print("{s} {s}\n", .{ build_options.name, build_options.version });
+    try stdout.flush(); // Don't forget to flush!
 }
 
 fn print_help(io: std.Io) !void {
