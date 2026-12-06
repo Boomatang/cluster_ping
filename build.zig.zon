@@ -1,7 +1,7 @@
 .{
     .fingerprint = 0xae3527bded46cf70,
     .name = .cluster_ping,
-    .version = "0.3.0",
+    .version = "0.4.0-dev",
     .minimum_zig_version = "0.17.1",
     .dependencies = .{
         .changie_linux_amd64 = .{
