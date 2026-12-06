@@ -56,6 +56,9 @@ fn run(io: std.Io, allocator: std.mem.Allocator, data: types.Result) !void {
 }
 
 fn find_entry(io: std.Io, allocator: std.mem.Allocator, data: struct { path: []const u8, name: []const u8 }, file: std.Io.File) !?struct { connected: bool, timestamp: i64 } {
+    if (data.path.len == 0) return null;
+    if (data.name.len == 0) return null;
+
     const file_size = try file.length(io);
     const contents = try allocator.alloc(u8, @intCast(file_size));
     defer allocator.free(contents);
@@ -73,4 +76,34 @@ fn find_entry(io: std.Io, allocator: std.mem.Allocator, data: struct { path: []c
         }
     }
     return null;
+}
+
+test "find_entry returns null for empty path" {
+    const result = try find_entry(
+        std.testing.io,
+        std.testing.allocator,
+        .{ .path = "", .name = "kind-kind" },
+        undefined,
+    );
+    try std.testing.expect(result == null);
+}
+
+test "find_entry returns null for empty name" {
+    const result = try find_entry(
+        std.testing.io,
+        std.testing.allocator,
+        .{ .path = "~/.kube/config", .name = "" },
+        undefined,
+    );
+    try std.testing.expect(result == null);
+}
+
+test "find_entry returns null when both are empty" {
+    const result = try find_entry(
+        std.testing.io,
+        std.testing.allocator,
+        .{ .path = "", .name = "" },
+        undefined,
+    );
+    try std.testing.expect(result == null);
 }
