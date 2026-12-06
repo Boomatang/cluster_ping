@@ -47,7 +47,6 @@ fn process_target(b: *std.Build, target: ReleaseTarget, files: []const ReleaseFi
     const options = b.addOptions();
     options.addOption([]const u8, "name", data.name);
     options.addOption([]const u8, "version", data.version);
-    options.addOption(bool, "dev_mode", false);
 
     const exe = b.addExecutable(.{
         .name = data.name,
@@ -58,6 +57,9 @@ fn process_target(b: *std.Build, target: ReleaseTarget, files: []const ReleaseFi
         }),
     });
     exe.root_module.addOptions("build_options", options);
+
+    const clap = b.dependency("clap", .{});
+    exe.root_module.addImport("clap", clap.module("clap"));
 
     const root = "zig-out/dist";
     std.Io.Dir.cwd().createDirPath(b.graph.io, root) catch unreachable;
