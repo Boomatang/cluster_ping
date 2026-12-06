@@ -47,3 +47,7 @@ pub fn main(init: std.process.Init) !void {
         .validate => try validate.command(init.io, init.gpa, &iter),
     }
 }
+
+test {
+    std.testing.refAllDecls(@This());
+}
