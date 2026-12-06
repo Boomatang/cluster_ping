@@ -1,5 +1,6 @@
 const std = @import("std");
 const build_options = @import("build_options");
+const help = @import("help.zig");
 const clap = @import("clap");
 
 const Command = enum {
@@ -121,13 +122,15 @@ pub fn main(init: std.process.Init) !void {
         return err;
     };
     defer res.deinit();
-    if (res.args.help != 0) return clap.helpToFile(init.io, .stderr(), clap.Help, &main_params, .{});
+
+    if (res.args.help != 0) {
+        try help.main(init.io, .stdout());
+        std.process.exit(0);
+    }
+
     if (res.args.version != 0) {
         try print_version(init.io);
         return;
-    }
-    if (result.help) {
-        try print_help(init.io);
     }
 
     const command = res.positionals[0] orelse return error.MissingCommand;
@@ -143,7 +146,10 @@ pub fn main(init: std.process.Init) !void {
             else => return err,
         },
         Command.math => try mathMain(init.io, init.gpa, &iter, res),
-        else => try print_help(init.io),
+        else => {
+            try help.main(init.io, .stdout());
+            std.process.exit(1);
+        },
     }
 }
 
@@ -189,15 +195,6 @@ fn print_version(io: std.Io) !void {
     const stdout = &stdout_writer.interface;
 
     try stdout.print("{s} {s}\n", .{ build_options.name, build_options.version });
-    try stdout.flush(); // Don't forget to flush!
-}
-
-fn print_help(io: std.Io) !void {
-    var stdout_buf: [1024]u8 = undefined;
-    var stdout_writer = std.Io.File.stdout().writer(io, &stdout_buf);
-    const stdout = &stdout_writer.interface;
-
-    try stdout.print("{s}\n", .{help_string()});
     try stdout.flush(); // Don't forget to flush!
 }
 
@@ -471,22 +468,6 @@ test "Correct args for cluster validate have being set" {
     try std.testing.expectEqual("file path", result.path);
     try std.testing.expectEqual("cluster name", result.name);
     try std.testing.expectEqual(Command.validate, result.command);
-}
-
-fn help_string() []const u8 {
-    const str =
-        \\ usage: cluster_ping command kubeconfig cluster seconds
-        \\
-        \\ Check if current kube user can ping the current cluster
-        \\ 
-        \\ positional arguments:
-        \\   command     which task to do check|validate
-        \\   kubeconfig  path to kubeconfig file
-        \\   cluster     name of cluster to ping
-        \\   seconds     Time for valid check, default 300
-    ;
-
-    return str;
 }
 
 fn exit_if_running(io: std.Io, allocator: std.mem.Allocator, result: Result) !void {
