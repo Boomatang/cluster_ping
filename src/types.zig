@@ -46,26 +46,26 @@ pub const ProcessInfo = struct {
     }
 };
 
-pub const Cluster = struct {
+const Cluster = struct {
     name: ?[]const u8 = null,
 };
 
-pub const SubContext = struct {
+const SubContext = struct {
     cluster: ?[]const u8 = null,
     user: ?[]const u8 = null,
 };
 
-pub const Context = struct {
+const Context = struct {
     context: ?SubContext = null,
     name: ?[]const u8 = null,
 };
 
-pub const SubUser = struct {
+const SubUser = struct {
     @"client-certificate-data": ?[]const u8 = null,
     @"client-key-data": ?[]const u8 = null,
 };
 
-pub const User = struct {
+const User = struct {
     name: ?[]const u8 = null,
     user: ?SubUser = null,
 };

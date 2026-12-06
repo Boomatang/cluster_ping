@@ -3,6 +3,7 @@ const build_options = @import("build_options");
 const help = @import("help.zig");
 const arg = @import("args.zig");
 const check = @import("check.zig");
+const validate = @import("validate.zig");
 const clap = @import("clap");
 
 pub fn main(init: std.process.Init) !void {
@@ -43,6 +44,6 @@ pub fn main(init: std.process.Init) !void {
     };
     switch (command) {
         .check => try check.command(init.io, init.gpa, init.environ_map, &iter),
-        .validate => return,
+        .validate => try validate.command(init.io, init.gpa, &iter),
     }
 }
