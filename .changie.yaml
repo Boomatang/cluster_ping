@@ -3,7 +3,7 @@ unreleasedDir: unreleased
 headerPath: header.tpl.md
 changelogPath: CHANGELOG.md
 versionExt: md
-versionFormat: '## cluster_ping {{.Version}} - {{.Time.Format "2006-01-02"}}'
+versionFormat: '## cluster_ping {{.Version}} ({{.Time.Format "2006-01-02"}})'
 kindFormat: '### {{.Kind}}'
 changeFormat: '* {{.Body}}'
 kinds:
@@ -22,5 +22,6 @@ kinds:
 newlines:
     afterChangelogHeader: 1
     beforeChangelogVersion: 1
+    beforeKind: 1
     endOfVersion: 1
 envPrefix: CHANGIE_
