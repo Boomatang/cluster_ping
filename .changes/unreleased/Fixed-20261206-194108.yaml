@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'Handle kubeconfig files create by crc detele commands. `error: InvalidCharacter` is no longer printed.'
-time: 2026-12-06T19:41:08.938175704Z
