@@ -1,9 +1,11 @@
 const std = @import("std");
+const clap = @import("clap");
 
 const Command = enum {
     check,
     validate,
     not_valid,
+    math,
 };
 
 const Result = struct {
@@ -84,17 +86,46 @@ const MyError = error{
     YqCommandFailed,
 };
 
+const main_parsers = .{
+    .command = clap.parsers.enumeration(Command),
+};
+
+const main_params = clap.parseParamsComptime(
+    \\-h, --help Display this hlep and exit.
+    \\<command>
+    \\
+);
+
+const MainArgs = clap.ResultEx(clap.Help, &main_params, main_parsers);
+
 pub fn main(init: std.process.Init) !void {
     const allocator = init.gpa;
     const args = try init.minimal.args.toSlice(allocator);
     defer allocator.free(args);
     const result = try parseArgs(args);
 
+    var iter = try init.minimal.args.iterateAllocator(init.gpa);
+    defer iter.deinit();
+
+    _ = iter.next();
+
+    var diag = clap.Diagnostic{};
+    var res = clap.parseEx(clap.Help, &main_params, main_parsers, &iter, .{
+        .diagnostic = &diag,
+        .allocator = init.gpa,
+        .terminating_positional = 0,
+    }) catch |err| {
+        try diag.reportToFile(init.io, .stderr(), err);
+        return err;
+    };
+    defer res.deinit();
+    if (res.args.help != 0) return clap.helpToFile(init.io, .stderr(), clap.Help, &main_params, .{});
     if (result.help) {
         try print_help(init.io);
     }
 
-    switch (result.command) {
+    const command = res.positionals[0] orelse return error.MissingCommand;
+    switch (command) {
         Command.check => check_cluster_connection(init.io, allocator, result, init.environ_map) catch |err| switch (err) {
             else => {
                 std.debug.print("We got this error, {}", .{err});
@@ -105,8 +136,45 @@ pub fn main(init: std.process.Init) !void {
             error.FileNotFound => return,
             else => return err,
         },
+        Command.math => try mathMain(init.io, init.gpa, &iter, res),
         else => try print_help(init.io),
     }
+}
+
+fn mathMain(io: std.Io, gpa: std.mem.Allocator, iter: *std.process.Args.Iterator, main_args: MainArgs) !void {
+    // The parent arguments are not used here, but there are cases where it might be useful, so
+    // this example shows how to pass the arguments around.
+    _ = main_args;
+
+    // The parameters for the subcommand.
+    const params = comptime clap.parseParamsComptime(
+        \\-h, --help  Display this help and exit.
+        \\-a, --add   Add the two numbers
+        \\-s, --sub   Subtract the two numbers
+        \\<isize>
+        \\<isize>
+        \\
+    );
+
+    // Here we pass the partially parsed argument iterator.
+    var diag = clap.Diagnostic{};
+    var res = clap.parseEx(clap.Help, &params, clap.parsers.default, iter, .{
+        .diagnostic = &diag,
+        .allocator = gpa,
+    }) catch |err| {
+        try diag.reportToFile(io, .stderr(), err);
+        return err; // propagate error
+    };
+    defer res.deinit();
+
+    if (res.args.help != 0) return clap.helpToFile(io, .stderr(), clap.Help, &params, .{});
+
+    const a = res.positionals[0] orelse return error.MissingArg1;
+    const b = res.positionals[1] orelse return error.MissingArg1;
+    if (res.args.add != 0)
+        std.debug.print("added: {}\n", .{a + b});
+    if (res.args.sub != 0)
+        std.debug.print("subtracted: {}\n", .{a - b});
 }
 
 fn print_help(io: std.Io) !void {
