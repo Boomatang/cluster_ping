@@ -24,6 +24,10 @@
             .hash = "N-V-__8AAP2XlABMulfHeBmajiu1klj8gaWrSjVD8pZylVuD",
             .lazy = true,
         },
+        .clap = .{
+            .url = "https://github.com/Hejsil/zig-clap/archive/refs/tags/0.13.0.tar.gz",
+            .hash = "clap-0.13.0-oBajB4XpAQDFFwkiIozDJLhwuw9fNbXmKCDt9auWzzWr",
+        },
     },
     .paths = .{
         "build.zig",
