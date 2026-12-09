@@ -1,6 +1,6 @@
 #!/bin/env bash
 
-VERSION=1.26.0
+VERSION=1.27.0
 
 DOWNLOAD=https://github.com/miniscruff/changie/releases/download
 
