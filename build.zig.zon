@@ -5,23 +5,23 @@
     .minimum_zig_version = "0.17.1",
     .dependencies = .{
         .changie_linux_amd64 = .{
-            .url = "https://github.com/miniscruff/changie/releases/download/v1.26.0/changie_1.26.0_linux_amd64.tar.gz",
-            .hash = "N-V-__8AAF1dnADW_F-vM1ZIjbag7HxVyu6HxqU9AdL30CR2",
+            .url = "https://github.com/miniscruff/changie/releases/download/v1.27.0/changie_1.27.0_linux_amd64.tar.gz",
+            .hash = "N-V-__8AADE00gAygei88Tn75A0F_7h4paeX7VGz3ZhDq701",
             .lazy = true,
         },
         .changie_linux_arm64 = .{
-            .url = "https://github.com/miniscruff/changie/releases/download/v1.26.0/changie_1.26.0_linux_arm64.tar.gz",
-            .hash = "N-V-__8AAF1NkQDXxnSKddLy6-Kn73PGLsCEQ7wqWmGh7vuF",
+            .url = "https://github.com/miniscruff/changie/releases/download/v1.27.0/changie_1.27.0_linux_arm64.tar.gz",
+            .hash = "N-V-__8AADFUwwCuoQwlN7Kc_omEZ2-5sIC-WOjOPDD8dKRc",
             .lazy = true,
         },
         .changie_darwin_amd64 = .{
-            .url = "https://github.com/miniscruff/changie/releases/download/v1.26.0/changie_1.26.0_darwin_amd64.tar.gz",
-            .hash = "N-V-__8AAFtxnwDlZmlvV80nlROFn8nGwcmEYngYT5EXsTGM",
+            .url = "https://github.com/miniscruff/changie/releases/download/v1.27.0/changie_1.27.0_darwin_amd64.tar.gz",
+            .hash = "N-V-__8AAMHu1QB0tgpo76PWm1JrI35y6KuWzGaeNXPTuHtS",
             .lazy = true,
         },
         .changie_darwin_arm64 = .{
-            .url = "https://github.com/miniscruff/changie/releases/download/v1.26.0/changie_1.26.0_darwin_arm64.tar.gz",
-            .hash = "N-V-__8AAP2XlABMulfHeBmajiu1klj8gaWrSjVD8pZylVuD",
+            .url = "https://github.com/miniscruff/changie/releases/download/v1.27.0/changie_1.27.0_darwin_arm64.tar.gz",
+            .hash = "N-V-__8AAFMZxwDRGth4wsO5qs8jSHJ0KwioTMrU-SEgJ3Bi",
             .lazy = true,
         },
         .clap = .{
