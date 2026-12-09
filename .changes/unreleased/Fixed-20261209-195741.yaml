@@ -1,3 +1,0 @@
-kind: Fixed
-body: validate call would error when the cluster_ping file didn't exist in `/tmp`.
-time: 2026-12-09T19:57:41.600702877Z
