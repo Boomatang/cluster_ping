@@ -4,6 +4,8 @@ const args = @import("args.zig");
 const help = @import("help.zig");
 const types = @import("types.zig");
 
+const FILEPATH = "/tmp/cluster_ping";
+
 pub fn command(io: std.Io, gpa: std.mem.Allocator, iter: *std.process.Args.Iterator) !void {
     var diag = clap.Diagnostic{};
     var res = clap.parseEx(clap.Help, &args.validate_params, args.validate_parsers, iter, .{
@@ -37,8 +39,20 @@ pub fn command(io: std.Io, gpa: std.mem.Allocator, iter: *std.process.Args.Itera
 }
 
 fn run(io: std.Io, allocator: std.mem.Allocator, data: types.Result) !void {
-    const cwd = std.Io.Dir.cwd();
-    const file = try cwd.openFile(io, "/tmp/cluster_ping", .{});
+    return action(io, allocator, std.Io.Dir.cwd(), FILEPATH, data);
+}
+
+fn action(
+    io: std.Io,
+    allocator: std.mem.Allocator,
+    dir: std.Io.Dir,
+    sub_path: []const u8,
+    data: types.Result,
+) !void {
+    const file = dir.openFile(io, sub_path, .{}) catch |err| switch (err) {
+        error.FileNotFound => return,
+        else => return err,
+    };
     defer file.close(io);
     const result = try find_entry(io, allocator, .{ .path = data.path, .name = data.name }, file);
     const delay = data.delay * 1000;
@@ -106,4 +120,20 @@ test "find_entry returns null when both are empty" {
         undefined,
     );
     try std.testing.expect(result == null);
+}
+
+test "action returns silently when the file does not exist" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+
+    const data: types.Result = .{
+        .path = "/some/path",
+        .name = "node1",
+        .delay = 5,
+        .command = .validate,
+        .help = false,
+    };
+
+    // The temp dir is empty, so this file can't exist.
+    try action(std.testing.io, std.testing.allocator, tmp.dir, "cluster_ping", data);
 }
