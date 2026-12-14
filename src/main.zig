@@ -1,10 +1,12 @@
 const std = @import("std");
 const build_options = @import("build_options");
-const help = @import("help.zig");
+
+const clap = @import("clap");
+
 const arg = @import("args.zig");
 const check = @import("check.zig");
+const help = @import("help.zig");
 const validate = @import("validate.zig");
-const clap = @import("clap");
 
 pub fn main(init: std.process.Init) !void {
     var iter = try init.minimal.args.iterateAllocator(init.gpa);

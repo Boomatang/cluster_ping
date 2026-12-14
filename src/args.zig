@@ -1,5 +1,7 @@
 const std = @import("std");
+
 const clap = @import("clap");
+
 const types = @import("types.zig");
 
 const SubCommands = enum {

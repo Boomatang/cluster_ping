@@ -1,8 +1,10 @@
 const std = @import("std");
-const types = @import("types.zig");
+
+const clap = @import("clap");
+
 const args = @import("args.zig");
 const help = @import("help.zig");
-const clap = @import("clap");
+const types = @import("types.zig");
 
 pub fn command(io: std.Io, gpa: std.mem.Allocator, env_map: *std.process.Environ.Map, iter: *std.process.Args.Iterator) !void {
     var diag = clap.Diagnostic{};
